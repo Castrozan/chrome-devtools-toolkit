@@ -6,6 +6,11 @@
 }:
 let
   upstream = import ./chrome-devtools-mcp-package.nix { inherit pkgs nodejs; };
+  chromeDevtoolsScripts = pkgs.runCommandLocal "chrome-devtools-scripts" { } ''
+    cp -r ${./scripts/chrome-devtools} "$out"
+    chmod -R u+w "$out"
+    ${pkgs.python312}/bin/python3 -m compileall -q "$out"
+  '';
   nativeConfiguration = pkgs.writeText "chrome-consent-configuration.json" (
     builtins.toJSON {
       hyprctl = "${pkgs.hyprland}/bin/hyprctl";
@@ -30,7 +35,7 @@ let
         "${chromePackage}/bin/google-chrome-stable";
     consentHelper = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
       "${nativePython}/bin/python3"
-      "${./scripts/chrome-devtools}/chrome_consent_helper.py"
+      "${chromeDevtoolsScripts}/chrome_consent_helper.py"
       "${nativeConfiguration}"
     ];
   };
@@ -38,7 +43,7 @@ let
     builtins.toJSON configuration
   );
   command = pkgs.writeShellScriptBin "chrome-devtools" ''
-    exec ${pkgs.python312}/bin/python3 ${./scripts/chrome-devtools}/chrome_devtools_command.py ${configurationFile} "$@"
+    exec ${pkgs.python312}/bin/python3 ${chromeDevtoolsScripts}/chrome_devtools_command.py ${configurationFile} "$@"
   '';
 in
 command.overrideAttrs (previous: {
