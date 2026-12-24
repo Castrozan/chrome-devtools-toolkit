@@ -19,9 +19,9 @@ def test_warm_connection_does_not_start_worker_or_native_helper(tmp_path, monkey
     monkeypatch.setattr(
         connection,
         "request_pages",
-        lambda configuration, session, deadline, helper, stack: 0
-        if helper is None
-        else 9,
+        lambda configuration, session, deadline, helper, stack: (
+            0 if helper is None else 9
+        ),
     )
 
     def forbidden(*args, **kwargs):
@@ -45,7 +45,7 @@ def test_unsupported_approval_does_not_start_a_request(tmp_path, monkeypatch):
         "request_pages",
         lambda *args: pytest.fail("requested browser access"),
     )
-    with pytest.raises(RuntimeError, match="supported only"):
+    with pytest.raises(RuntimeError, match="needs a configured helper"):
         connection.connect(
             SimpleNamespace(consent_helper=()),
             session,

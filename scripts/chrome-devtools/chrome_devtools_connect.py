@@ -52,7 +52,7 @@ def cancellable():
 def prepare_connection(configuration, session):
     if not configuration.consent_helper:
         raise RuntimeError(
-            "Native consent preparation is supported only on Hyprland Linux"
+            "Native consent needs a configured helper; use --manual-once"
         )
     return subprocess.run(
         [

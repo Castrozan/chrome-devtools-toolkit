@@ -43,7 +43,9 @@ def remaining_time(deadline):
 
 def start_consent_helper(configuration, session, token, deadline, stack):
     if not configuration.consent_helper:
-        raise RuntimeError("Native consent is supported only on Hyprland Linux")
+        raise RuntimeError(
+            "Native consent needs a configured helper; use --manual-once"
+        )
     helper = subprocess.Popen(
         [
             *configuration.consent_helper,
