@@ -66,7 +66,7 @@ def prepare_connection(configuration, session):
 
 
 def validate_approval_mode(session, options):
-    if session.mode() != "headless":
+    if session.mode() == "attached":
         return
     if options.approve_once:
         raise ValueError(
@@ -77,7 +77,7 @@ def validate_approval_mode(session, options):
 
 
 def require_connection_authorization(configuration, session, options):
-    if session.mode() == "headless":
+    if session.mode() != "attached":
         return
     if options.approve_once:
         return

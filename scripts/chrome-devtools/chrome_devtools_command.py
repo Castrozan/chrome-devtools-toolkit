@@ -9,8 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from chrome_devtools_arguments import (
-    headless_requested,
     inspection_requested,
+    requested_mode,
+    upstream_start_arguments,
     validate_session_arguments,
 )
 from chrome_devtools_attached_retention import keeps_attached_worker
@@ -24,6 +25,7 @@ class ChromeDevtoolsConfiguration:
     home_directory: Path
     ffmpeg_executable: str
     chrome_executable: str
+    blood_browser_executable: str
     consent_helper: tuple[str, ...] = ()
 
     @classmethod
@@ -34,6 +36,7 @@ class ChromeDevtoolsConfiguration:
             Path(configuration["homeDirectory"]),
             configuration["ffmpegExecutable"],
             configuration["chromeExecutable"],
+            configuration["bloodBrowserExecutable"],
             tuple(configuration.get("consentHelper", ())),
         )
 
@@ -45,6 +48,13 @@ class ChromeDevtoolsConfiguration:
             "--experimentalFfmpegPath",
             self.ffmpeg_executable,
         ]
+        if mode == "blood":
+            return arguments + [
+                "--headless",
+                "--isolated",
+                "--executablePath",
+                self.blood_browser_executable,
+            ]
         if mode == "headless":
             return arguments + [
                 "--headless",
@@ -75,7 +85,11 @@ def start_worker(configuration, session, mode, arguments=(), timeout=35):
     command = upstream_command(
         configuration,
         session,
-        ["start", *configuration.start_arguments(mode), *arguments],
+        [
+            "start",
+            *configuration.start_arguments(mode),
+            *upstream_start_arguments(arguments),
+        ],
     )
     return subprocess.run(command, check=False, timeout=timeout).returncode
 
@@ -105,7 +119,9 @@ def inspect_worker(configuration, session, arguments, operation):
         print(
             "Managed Chrome DevTools CLI: connect attaches to Chrome Global; "
             "connect verifies pages within 20 seconds; connect --help describes native consent. "
-            "start --headless uses a separate profile. Workers start on demand. "
+            "start --headless uses a separate Chrome profile that keeps its logins. "
+            "start --blood uses a private Blood browser with no logins, for public pages. "
+            "Workers start on demand. "
             "stop closes this worker; cleanup closes an agent-owned worker. "
             "The agent completion hook runs cleanup --keep-attached-for SECONDS for Herdr panes and Codex threads: "
             "it keeps an attached worker that was used within that time, so Chrome's consent survives between turns, "
@@ -117,9 +133,11 @@ def inspect_worker(configuration, session, arguments, operation):
 
 
 def start_requested_worker(configuration, session, arguments):
-    mode = "headless" if headless_requested(arguments[1:]) else "attached"
+    mode = requested_mode(arguments[1:])
     if mode == "attached":
         raise RuntimeError("Run connect to start an attached worker")
+    if mode == "blood" and session.mode() == "blood" and session.running():
+        return 0
     return start_worker(configuration, session, mode, arguments[1:])
 
 
@@ -157,9 +175,12 @@ def run_worker_operation(configuration, session, arguments, operation):
 
 
 def main(configuration, arguments):
-    session = ChromeDevtoolsSession.current(configuration.home_directory)
     operation = arguments[0] if arguments else "--help"
     validate_session_arguments(arguments)
+    session = ChromeDevtoolsSession.for_operation(
+        configuration.home_directory,
+        operation == "start" and requested_mode(arguments[1:]) == "blood",
+    )
     if operation == "connect":
         return connect(configuration, session, arguments[1:], start_worker, stop_worker)
     if unused_cleanup(session, operation):

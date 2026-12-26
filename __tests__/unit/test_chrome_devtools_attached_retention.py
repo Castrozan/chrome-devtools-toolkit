@@ -17,7 +17,7 @@ def configuration(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "runtime"))
     monkeypatch.delenv("CLAWDE_AGENT_NAME", raising=False)
     return command.ChromeDevtoolsConfiguration(
-        "/upstream/chrome-devtools", tmp_path, "/ffmpeg", "/chrome"
+        "/upstream/chrome-devtools", tmp_path, "/ffmpeg", "/chrome", "/blood-browser"
     )
 
 
@@ -34,8 +34,9 @@ def stub_stop(monkeypatch, calls):
     monkeypatch.setattr(
         command.subprocess,
         "run",
-        lambda arguments, **options: calls.append(arguments)
-        or SimpleNamespace(returncode=0),
+        lambda arguments, **options: (
+            calls.append(arguments) or SimpleNamespace(returncode=0)
+        ),
     )
 
 
