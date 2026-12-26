@@ -15,7 +15,7 @@ from chrome_devtools_arguments import (
     validate_session_arguments,
 )
 from chrome_devtools_attached_retention import keeps_attached_worker
-from chrome_devtools_session import ChromeDevtoolsSession
+from chrome_devtools_session import ChromeDevtoolsSession, WorkerBusyError
 from chrome_devtools_connect import connect
 
 
@@ -160,10 +160,15 @@ def invoke_browser(configuration, session, arguments, operation):
 
 
 def stop_or_clean_up_worker(configuration, session, arguments, operation):
-    with session.locked():
-        if operation == "cleanup" and keeps_attached_worker(session, arguments[1:]):
+    try:
+        with session.locked():
+            if operation == "cleanup" and keeps_attached_worker(session, arguments[1:]):
+                return 0
+            return stop_worker(configuration, session)
+    except WorkerBusyError:
+        if operation == "cleanup":
             return 0
-        return stop_worker(configuration, session)
+        raise
 
 
 def run_worker_operation(configuration, session, arguments, operation):

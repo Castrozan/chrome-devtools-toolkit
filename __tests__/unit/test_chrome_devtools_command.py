@@ -140,6 +140,21 @@ def test_unused_cleanup_does_not_start_a_process(configuration, monkeypatch):
     ).directory.exists()
 
 
+def test_cleanup_leaves_a_worker_in_use_running(configuration, monkeypatch):
+    session = ChromeDevtoolsSession.current(configuration.home_directory)
+    session.record_mode("blood")
+    monkeypatch.setattr(
+        command.subprocess,
+        "run",
+        lambda *arguments, **options: pytest.fail("stopped a worker in use"),
+    )
+    with session.locked():
+        assert command.main(configuration, ["cleanup"]) == 0
+        with pytest.raises(RuntimeError, match="busy"):
+            command.main(configuration, ["stop"])
+    assert session.state_file.exists()
+
+
 def test_failed_cleanup_retains_ownership_for_retry(configuration, monkeypatch):
     session = ChromeDevtoolsSession.current(configuration.home_directory)
     session.record_mode("headless")

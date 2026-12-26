@@ -17,6 +17,10 @@ def agent_scope():
     return None
 
 
+class WorkerBusyError(RuntimeError):
+    pass
+
+
 @dataclass(frozen=True)
 class ChromeDevtoolsSession:
     identifier: str
@@ -122,7 +126,7 @@ class ChromeDevtoolsSession:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
-                raise RuntimeError("This Chrome DevTools worker is busy") from None
+                raise WorkerBusyError("This Chrome DevTools worker is busy") from None
             os.set_inheritable(lock.fileno(), True)
             yield
 
