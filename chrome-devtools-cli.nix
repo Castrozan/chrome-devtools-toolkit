@@ -6,7 +6,6 @@
 }:
 let
   upstream = import ./chrome-devtools-mcp-package.nix { inherit pkgs nodejs; };
-  bloodBrowser = import ./confined-blood-browser.nix { inherit pkgs homeDir; };
   chromeDevtoolsScripts = pkgs.runCommandLocal "chrome-devtools-scripts" { } ''
     cp -r ${./scripts/chrome-devtools} "$out"
     chmod -R u+w "$out"
@@ -39,7 +38,6 @@ let
     homeDirectory = homeDir;
     ffmpegExecutable = "${pkgs.ffmpeg}/bin/ffmpeg";
     inherit chromeExecutable;
-    bloodBrowserExecutable = "${bloodBrowser}/bin/blood-browser";
     consentHelper =
       if pkgs.stdenv.hostPlatform.isDarwin then
         [

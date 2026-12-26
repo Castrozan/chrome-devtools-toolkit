@@ -42,19 +42,6 @@ class ChromeDevtoolsSession:
             scope is not None,
         )
 
-    @classmethod
-    def for_operation(cls, home_directory, starts_blood):
-        shared = cls.current(home_directory)
-        rex_block = os.environ.get("REX_BLOCK")
-        if shared.automatic_cleanup or not rex_block:
-            return shared
-        private = cls(
-            hashlib.sha256(f"REX_BLOCK:{rex_block}".encode()).hexdigest()[:32],
-            shared.directory,
-            True,
-        )
-        return private if starts_blood or private.state_file.exists() else shared
-
     @property
     def state_file(self):
         return self.directory / f"{self.identifier}.json"
@@ -81,10 +68,10 @@ class ChromeDevtoolsSession:
             mode = json.loads(self.state_file.read_text()).get("mode")
         except (OSError, ValueError, AttributeError):
             return "attached"
-        return mode if mode in ("attached", "headless", "blood") else "attached"
+        return mode if mode in ("attached", "headless") else "attached"
 
     def require_current_worker(self, upstream_executable):
-        if self.mode() != "attached":
+        if self.mode() == "headless":
             return
         try:
             recorded = json.loads(self.state_file.read_text()).get("upstreamExecutable")
@@ -132,7 +119,7 @@ class ChromeDevtoolsSession:
 
     @contextmanager
     def connection_locked(self):
-        if self.mode() != "attached":
+        if self.mode() == "headless":
             yield
             return
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)

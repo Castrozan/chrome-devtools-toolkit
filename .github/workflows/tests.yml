@@ -29,8 +29,3 @@ jobs:
           nix-build --no-out-link \
             -I nixpkgs=https://github.com/NixOS/nixpkgs/archive/1f607aa79b6356ed45d3cd3c8079c196e79efa2c.tar.gz \
             -E 'let pkgs = import <nixpkgs> {}; in import ./chrome-devtools-mcp-package.nix { inherit pkgs; nodejs = pkgs.nodejs_22; }'
-      - name: Unpack the pinned Blood browser and run it once
-        run: |
-          nix-build --no-out-link \
-            -I nixpkgs=https://github.com/NixOS/nixpkgs/archive/1f607aa79b6356ed45d3cd3c8079c196e79efa2c.tar.gz \
-            -E 'import ./blood-browser-package.nix { pkgs = import <nixpkgs> {}; }'

@@ -40,7 +40,6 @@ def ready_workers(tmp_path, monkeypatch):
                 "homeDirectory": str(tmp_path),
                 "ffmpegExecutable": "/ffmpeg",
                 "chromeExecutable": "/chrome",
-                "bloodBrowserExecutable": "/blood-browser",
             }
         )
     )

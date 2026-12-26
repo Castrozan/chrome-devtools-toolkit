@@ -17,7 +17,7 @@ def configuration(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "runtime"))
     monkeypatch.delenv("CLAWDE_AGENT_NAME", raising=False)
     return command.ChromeDevtoolsConfiguration(
-        "/upstream/chrome-devtools", tmp_path, "/ffmpeg", "/chrome", "/blood-browser"
+        "/upstream/chrome-devtools", tmp_path, "/ffmpeg", "/chrome"
     )
 
 
@@ -37,9 +37,8 @@ def test_headless_start_uses_its_own_profile(configuration, monkeypatch):
     monkeypatch.setattr(
         command.subprocess,
         "run",
-        lambda arguments, **options: (
-            calls.append(arguments) or SimpleNamespace(returncode=0)
-        ),
+        lambda arguments, **options: calls.append(arguments)
+        or SimpleNamespace(returncode=0),
     )
     assert command.main(configuration, ["start", "--headless"]) == 0
     arguments = calls[0]
@@ -49,35 +48,6 @@ def test_headless_start_uses_its_own_profile(configuration, monkeypatch):
         in arguments
     )
     assert arguments[arguments.index("--executablePath") + 1] == "/chrome"
-
-
-def test_blood_start_never_opens_a_profile_with_logins(configuration, monkeypatch):
-    calls = []
-    monkeypatch.setattr(
-        command.subprocess,
-        "run",
-        lambda arguments, **options: (
-            calls.append(arguments) or SimpleNamespace(returncode=0)
-        ),
-    )
-    assert command.main(configuration, ["start", "--blood"]) == 0
-    arguments = calls[0]
-    assert arguments[arguments.index("--executablePath") + 1] == "/blood-browser"
-    assert "--isolated" in arguments
-    assert "--userDataDir" not in arguments
-    assert "--autoConnect" not in arguments
-    assert "--blood" not in arguments
-
-
-def test_second_blood_start_keeps_the_open_pages(configuration, monkeypatch):
-    ChromeDevtoolsSession.current(configuration.home_directory).record_mode("blood")
-    monkeypatch.setattr(ChromeDevtoolsSession, "running", lambda self: True)
-    monkeypatch.setattr(
-        command.subprocess,
-        "run",
-        lambda *arguments, **options: pytest.fail("restarted the browser"),
-    )
-    assert command.main(configuration, ["start", "--blood"]) == 0
 
 
 def test_headless_cold_tool_starts_once_then_reuses_worker(configuration, monkeypatch):
@@ -116,9 +86,8 @@ def test_cleanup_removes_only_the_owning_scope(configuration, monkeypatch):
     monkeypatch.setattr(
         command.subprocess,
         "run",
-        lambda arguments, **options: (
-            calls.append(arguments) or SimpleNamespace(returncode=0)
-        ),
+        lambda arguments, **options: calls.append(arguments)
+        or SimpleNamespace(returncode=0),
     )
     assert command.main(configuration, ["cleanup"]) == 0
     assert first.state_file.exists()
@@ -142,7 +111,7 @@ def test_unused_cleanup_does_not_start_a_process(configuration, monkeypatch):
 
 def test_cleanup_leaves_a_worker_in_use_running(configuration, monkeypatch):
     session = ChromeDevtoolsSession.current(configuration.home_directory)
-    session.record_mode("blood")
+    session.record_mode("headless")
     monkeypatch.setattr(
         command.subprocess,
         "run",
@@ -195,9 +164,8 @@ def test_agent_cannot_start_an_unapproved_attached_connection(
     monkeypatch.setattr(
         command.subprocess,
         "run",
-        lambda arguments, **options: (
-            started.append(arguments) or SimpleNamespace(returncode=0)
-        ),
+        lambda arguments, **options: started.append(arguments)
+        or SimpleNamespace(returncode=0),
     )
     monkeypatch.setattr(
         command.os, "execv", lambda executable, arguments: executed.append(arguments)
@@ -231,14 +199,13 @@ def test_private_session_override_is_rejected(configuration):
 
 
 @pytest.mark.parametrize(
-    "arguments, mode",
+    "arguments, expected",
     [
-        (["--headless"], "headless"),
-        (["--headless=false"], "attached"),
-        (["--headless", "false"], "attached"),
-        (["--headless", "--no-headless"], "attached"),
-        (["--blood"], "blood"),
+        (["--headless"], True),
+        (["--headless=false"], False),
+        (["--headless", "false"], False),
+        (["--headless", "--no-headless"], False),
     ],
 )
-def test_start_arguments_choose_the_browser(arguments, mode):
-    assert command.requested_mode(arguments) == mode
+def test_headless_boolean_arguments(arguments, expected):
+    assert command.headless_requested(arguments) is expected

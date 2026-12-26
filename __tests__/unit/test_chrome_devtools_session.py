@@ -65,29 +65,3 @@ def test_attached_worker_reuse_requires_matching_backend(tmp_path, stored):
     else:
         with pytest.raises(RuntimeError, match="older attached worker"):
             session.require_current_worker("/current/backend")
-
-
-def test_rex_panes_own_their_blood_browser_and_share_the_chrome_one(
-    tmp_path, monkeypatch
-):
-    monkeypatch.delenv("HERDR_PANE_ID", raising=False)
-    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
-    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-
-    def session_in(block, starts_blood=False):
-        monkeypatch.setenv("REX_BLOCK", block)
-        return sessions.ChromeDevtoolsSession.for_operation(tmp_path, starts_blood)
-
-    shared = session_in("block:first")
-    assert session_in("block:second") == shared
-    assert not shared.automatic_cleanup
-
-    first = session_in("block:first", starts_blood=True)
-    first.record_mode("blood")
-    assert session_in("block:first") == first
-    assert first.automatic_cleanup
-    assert session_in("block:second") == shared
-    assert session_in("block:second", starts_blood=True) != first
-
-    first.clear()
-    assert session_in("block:first") == shared

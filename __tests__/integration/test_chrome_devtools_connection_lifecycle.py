@@ -49,7 +49,6 @@ def fixture_commands(tmp_path, monkeypatch):
         "homeDirectory": str(tmp_path),
         "ffmpegExecutable": "/ffmpeg",
         "chromeExecutable": "/chrome",
-        "bloodBrowserExecutable": "/blood-browser",
         "consentHelper": [sys.executable, str(helper)],
     }
     path = tmp_path / "configuration.json"

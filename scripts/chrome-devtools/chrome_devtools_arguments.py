@@ -18,16 +18,6 @@ def headless_requested(arguments):
     return enabled
 
 
-def requested_mode(arguments):
-    if "--blood" in arguments:
-        return "blood"
-    return "headless" if headless_requested(arguments) else "attached"
-
-
-def upstream_start_arguments(arguments):
-    return [argument for argument in arguments if argument != "--blood"]
-
-
 def validate_session_arguments(arguments):
     if any(argument.startswith("--sessionId") for argument in arguments):
         raise ValueError("Chrome DevTools session ownership is managed automatically")
