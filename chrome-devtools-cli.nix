@@ -6,7 +6,7 @@
 }:
 let
   upstream = import ./chrome-devtools-mcp-package.nix { inherit pkgs nodejs; };
-  bloodBrowser = import ./blood-browser-package.nix { inherit pkgs; };
+  bloodBrowser = import ./confined-blood-browser.nix { inherit pkgs homeDir; };
   chromeDevtoolsScripts = pkgs.runCommandLocal "chrome-devtools-scripts" { } ''
     cp -r ${./scripts/chrome-devtools} "$out"
     chmod -R u+w "$out"
