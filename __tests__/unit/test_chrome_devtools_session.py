@@ -8,17 +8,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/chrome-dev
 import chrome_devtools_session as sessions
 
 
-def test_manual_scope_is_not_automatically_cleaned(tmp_path, monkeypatch):
-    monkeypatch.delenv("HERDR_PANE_ID", raising=False)
-    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+AGENT_SCOPE_VARIABLES = ("HERDR_PANE_ID", "REX_BLOCK", "CODEX_THREAD_ID")
+
+
+@pytest.fixture(autouse=True)
+def outside_every_agent_scope(monkeypatch):
+    for variable in AGENT_SCOPE_VARIABLES:
+        monkeypatch.delenv(variable, raising=False)
+
+
+def test_manual_scope_is_not_automatically_cleaned(tmp_path):
     assert not sessions.ChromeDevtoolsSession.current(tmp_path).automatic_cleanup
 
 
-def test_codex_thread_owns_a_scope_without_herdr(tmp_path, monkeypatch):
-    monkeypatch.delenv("HERDR_PANE_ID", raising=False)
-    monkeypatch.setenv("CODEX_THREAD_ID", "thread-one")
+@pytest.mark.parametrize("variable", AGENT_SCOPE_VARIABLES)
+def test_each_agent_scope_owns_its_own_worker(tmp_path, monkeypatch, variable):
+    monkeypatch.setenv(variable, "one")
     first = sessions.ChromeDevtoolsSession.current(tmp_path)
-    monkeypatch.setenv("CODEX_THREAD_ID", "thread-two")
+    monkeypatch.setenv(variable, "two")
     second = sessions.ChromeDevtoolsSession.current(tmp_path)
     assert first.automatic_cleanup
     assert first.identifier != second.identifier
