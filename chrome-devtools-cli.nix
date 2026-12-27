@@ -6,11 +6,15 @@
 }:
 let
   upstream = import ./chrome-devtools-mcp-package.nix { inherit pkgs nodejs; };
-  chromeDevtoolsScripts = pkgs.runCommandLocal "chrome-devtools-scripts" { } ''
-    cp -r ${./scripts/chrome-devtools} "$out"
-    chmod -R u+w "$out"
-    ${pkgs.python312}/bin/python3 -m compileall -q "$out"
-  '';
+  chromeDevtoolsScripts =
+    if pkgs ? liveCheckoutPath then
+      pkgs.liveCheckoutPath ./scripts/chrome-devtools
+    else
+      pkgs.runCommandLocal "chrome-devtools-scripts" { } ''
+        cp -r ${./scripts/chrome-devtools} "$out"
+        chmod -R u+w "$out"
+        ${pkgs.python312}/bin/python3 -m compileall -q "$out"
+      '';
   profileDirectory = "${homeDir}/.config/chrome-global";
   chromeExecutable =
     if pkgs.stdenv.hostPlatform.isDarwin then
