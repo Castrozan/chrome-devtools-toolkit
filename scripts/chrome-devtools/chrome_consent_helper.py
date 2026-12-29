@@ -8,6 +8,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from chrome_consent_desktop import join_running_desktop
 from chrome_consent_dialog import ConsentWarningRecognitionError, capture_dialog
 from chrome_consent_input import click_once
 from chrome_consent_geometry import clamp_cursor, settle_focused_target
@@ -140,6 +141,7 @@ def watch(configuration, directory, token, timeout):
 def main(arguments):
     os.umask(0o077)
     configuration = json.loads(Path(arguments[0]).read_text())
+    join_running_desktop(configuration)
     operation, directory = arguments[1], Path(arguments[2])
     if operation == "prepare":
         prepare(configuration, directory)
