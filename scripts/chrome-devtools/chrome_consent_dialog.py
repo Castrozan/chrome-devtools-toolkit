@@ -17,6 +17,9 @@ class ConsentWarningRecognitionError(RuntimeError):
     pass
 
 
+DIALOG_WIDTH = 450
+
+
 @dataclass(frozen=True)
 class DialogButton:
     position: tuple[int, int]
@@ -142,11 +145,16 @@ def recognize_words(configuration, image, path, offset=(0, 0), segmentation="6")
     return [normalized_word(word, offset) for word in words]
 
 
+def centered_dialog_bounds(size):
+    width, height = size
+    left = max(0, (width - DIALOG_WIDTH) // 2)
+    return left, 0, min(width, left + DIALOG_WIDTH), min(400, height)
+
+
 def inspect_image(configuration, image, directory):
+    bounds = centered_dialog_bounds(image.size)
     words = recognize_words(
-        configuration,
-        image.crop((0, 0, image.width, min(400, image.height))),
-        directory / "header.png",
+        configuration, image.crop(bounds), directory / "header.png", bounds[:2]
     )
     title = consent_title(words)
     if title is None:
