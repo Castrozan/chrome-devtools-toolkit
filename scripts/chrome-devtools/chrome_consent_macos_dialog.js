@@ -4,6 +4,7 @@ ObjC.bindFunction("CGPreflightScreenCaptureAccess", ["bool", []]);
 
 const DIALOG_TITLE = "Allow remote debugging?";
 const CHROME_ACTIVATION_WINDOW_MILLISECONDS = 1000;
+const CANCEL_WAIT_MILLISECONDS = 2000;
 const POLL_INTERVAL_SECONDS = 0.01;
 const systemEvents = Application("System Events");
 
@@ -94,8 +95,10 @@ function run([operation, processIdentifier, seconds]) {
   const chromeIdentifier = Number(processIdentifier);
   const chrome = processWithIdentifier(chromeIdentifier);
   if (operation === "accept") accept(chrome, chromeIdentifier, Number(seconds));
-  if (operation === "cancel" && onlyDialogIsOpen(chrome))
+  if (operation === "cancel" && onlyDialogIsOpen(chrome)) {
     pressButton(chrome, "Cancel");
+    waitUntil(Date.now() + CANCEL_WAIT_MILLISECONDS, () => !onlyDialogIsOpen(chrome));
+  }
   return JSON.stringify({
     windows: chrome.windows().length,
     dialogs: openDialogCount(chrome),

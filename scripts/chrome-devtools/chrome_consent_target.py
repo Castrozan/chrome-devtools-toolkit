@@ -4,8 +4,6 @@ import shlex
 import subprocess
 from pathlib import Path
 
-from chrome_consent_token import issue_token, redeem_token
-
 
 def run_tool(configuration, name, *arguments):
     return subprocess.run(
@@ -82,18 +80,6 @@ def target_signature(target):
     return {
         key: target[key] for key in ("address", "pid", "process_start", "at", "size")
     }
-
-
-def prepare(configuration, directory):
-    issue_token(directory, target_signature(current_target(configuration)))
-
-
-def consume_token(configuration, directory, token):
-    prepared = redeem_token(directory, token)
-    target = current_target(configuration)
-    if target_signature(target) != prepared:
-        raise RuntimeError("Chrome process or window changed after preparation")
-    return target
 
 
 def focused_window(configuration):

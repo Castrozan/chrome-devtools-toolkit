@@ -36,22 +36,20 @@ def remaining_time(deadline):
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise RuntimeError(
-            "Connection deadline expired; run connect again for a new grant"
+            "Connection deadline expired; run connect again"
         )
     return remaining
 
 
-def start_consent_helper(configuration, session, token, deadline, stack):
+def start_consent_helper(configuration, deadline, stack):
     if not configuration.consent_helper:
         raise RuntimeError(
-            "Native consent needs a configured helper; use --manual-once"
+            "Chrome has no configured consent helper"
         )
     helper = subprocess.Popen(
         [
             *configuration.consent_helper,
             "watch",
-            str(session.directory / session.identifier),
-            token,
             str(remaining_time(deadline)),
         ],
         stdout=subprocess.PIPE,

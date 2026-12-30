@@ -10,25 +10,9 @@ from chrome_devtools_request import remaining_time, request_pages, start_consent
 def arguments_for_connection(arguments):
     parser = argparse.ArgumentParser(
         prog="chrome-devtools connect",
-        description="Bounded task-owned connection to Chrome Global.",
+        description="Connect to Chrome Global and accept its Allow prompt.",
     )
     parser.add_argument("--timeout", type=int, default=20, choices=range(3, 31))
-    group = parser.add_mutually_exclusive_group()
-    group.add_argument(
-        "--prepare",
-        action="store_true",
-        help="Identify Chrome and issue a 60-second attempt token without connecting",
-    )
-    group.add_argument(
-        "--approve-once",
-        metavar="TOKEN",
-        help="Consume the prepared token so the native helper accepts Chrome's Allow prompt",
-    )
-    group.add_argument(
-        "--manual-once",
-        action="store_true",
-        help="Request one new connection whose Allow prompt the caller accepts",
-    )
     return parser.parse_args(arguments)
 
 
@@ -49,63 +33,10 @@ def cancellable():
             signal.signal(value, handler)
 
 
-def prepare_connection(configuration, session):
-    if not configuration.consent_helper:
-        raise RuntimeError(
-            "Native consent needs a configured helper; use --manual-once"
-        )
-    return subprocess.run(
-        [
-            *configuration.consent_helper,
-            "prepare",
-            str(session.directory / session.identifier),
-        ],
-        check=False,
-        timeout=5,
-    ).returncode
-
-
-def validate_approval_mode(session, options):
-    if session.mode() != "headless":
-        return
-    if options.approve_once:
-        raise ValueError(
-            "A native approval token cannot be used with a headless worker"
-        )
-    if options.manual_once:
-        raise ValueError("Manual consent cannot be used with a headless worker")
-
-
-def require_connection_authorization(configuration, session, options):
-    if session.mode() == "headless":
-        return
-    if options.approve_once:
-        return
-    if options.manual_once:
-        return
-    if not session.running():
-        raise RuntimeError(
-            "A new attached connection needs connect --prepare then --approve-once, "
-            "or --manual-once"
-        )
-    session.require_current_worker(configuration.upstream_executable)
-
-
-def restart_approved_worker(configuration, session, options, deadline, stop_worker):
-    if not (options.approve_once or options.manual_once):
-        return
-    if not session.running():
-        return
-    if stop_worker(configuration, session, timeout=min(5, remaining_time(deadline))):
-        raise RuntimeError(
-            "Previous owned worker could not stop for the approved connection"
-        )
-
-
-def connection_helper(configuration, session, token, deadline, stack):
-    if not token:
+def connection_helper(configuration, session, was_running, deadline, stack):
+    if was_running or session.mode() == "headless":
         return None
-    return start_consent_helper(configuration, session, token, deadline, stack)
+    return start_consent_helper(configuration, deadline, stack)
 
 
 def ensure_connection_worker(configuration, session, deadline, start_worker):
@@ -132,24 +63,33 @@ def cleanup_failed_request(configuration, session, request_started, stop_worker)
         )
 
 
+def attempt_connection(configuration, session, deadline, start_worker, stop_worker):
+    was_running = session.running()
+    request_started = False
+    try:
+        with ExitStack() as stack:
+            helper = connection_helper(
+                configuration, session, was_running, deadline, stack
+            )
+            request_started = True
+            ensure_connection_worker(configuration, session, deadline, start_worker)
+            return request_pages(configuration, session, deadline, helper, stack)
+    except BaseException:
+        cleanup_failed_request(configuration, session, request_started, stop_worker)
+        raise
+
+
 def connect(configuration, session, arguments, start_worker, stop_worker):
     options = arguments_for_connection(arguments)
-    if options.prepare:
-        return prepare_connection(configuration, session)
     deadline = time.monotonic() + options.timeout
-    validate_approval_mode(session, options)
     with session.connection_locked(), session.locked(), cancellable():
-        require_connection_authorization(configuration, session, options)
-        restart_approved_worker(configuration, session, options, deadline, stop_worker)
-        request_started = False
+        may_have_dropped = session.running() and session.mode() == "attached"
+        if may_have_dropped:
+            session.require_current_worker(configuration.upstream_executable)
+        attempt = (configuration, session, deadline, start_worker, stop_worker)
         try:
-            with ExitStack() as stack:
-                helper = connection_helper(
-                    configuration, session, options.approve_once, deadline, stack
-                )
-                request_started = True
-                ensure_connection_worker(configuration, session, deadline, start_worker)
-                return request_pages(configuration, session, deadline, helper, stack)
-        except BaseException:
-            cleanup_failed_request(configuration, session, request_started, stop_worker)
-            raise
+            return attempt_connection(*attempt)
+        except RuntimeError:
+            if not may_have_dropped:
+                raise
+        return attempt_connection(*attempt)

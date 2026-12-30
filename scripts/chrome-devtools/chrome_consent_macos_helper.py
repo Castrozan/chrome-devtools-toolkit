@@ -5,8 +5,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from chrome_consent_token import issue_token, redeem_token
-
 
 DIALOG_SCRIPT = Path(__file__).with_name("chrome_consent_macos_dialog.js")
 
@@ -51,13 +49,6 @@ def control_dialog(target, operation, seconds=0):
     )
 
 
-def prepare(configuration, directory):
-    target = current_target(configuration)
-    if not control_dialog(target, "inspect")["windows"]:
-        raise RuntimeError("Chrome Global has no open window")
-    issue_token(directory, target)
-
-
 def dismiss_failed_attempt(target):
     try:
         control_dialog(target, "cancel")
@@ -68,14 +59,11 @@ def dismiss_failed_attempt(target):
         )
 
 
-def watch(configuration, directory, token, timeout):
-    target = redeem_token(directory, token)
-    if current_target(configuration) != target:
-        raise RuntimeError("Chrome process changed after preparation")
-    if control_dialog(target, "inspect")["dialogs"]:
-        raise RuntimeError(
-            "A consent dialog predates this attempt; refusing to approve it"
-        )
+def watch(configuration, timeout):
+    target = current_target(configuration)
+    if not control_dialog(target, "inspect")["windows"]:
+        raise RuntimeError("Chrome Global has no open window")
+    control_dialog(target, "cancel")
     print("ready", flush=True)
     try:
         control_dialog(target, "accept", timeout)
@@ -86,14 +74,10 @@ def watch(configuration, directory, token, timeout):
 
 def main(arguments):
     os.umask(0o077)
+    if len(arguments) != 3 or arguments[1] != "watch":
+        raise ValueError("Expected one bounded watch invocation")
     configuration = json.loads(Path(arguments[0]).read_text())
-    operation, directory = arguments[1], Path(arguments[2])
-    if operation == "prepare":
-        prepare(configuration, directory)
-    elif operation == "watch" and len(arguments) == 5:
-        watch(configuration, directory, arguments[3], float(arguments[4]))
-    else:
-        raise ValueError("Expected prepare or one bounded watch invocation")
+    watch(configuration, float(arguments[2]))
 
 
 if __name__ == "__main__":

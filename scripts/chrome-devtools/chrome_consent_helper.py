@@ -13,13 +13,11 @@ from chrome_consent_dialog import ConsentWarningRecognitionError, capture_dialog
 from chrome_consent_input import click_once
 from chrome_consent_geometry import clamp_cursor, settle_focused_target
 from chrome_consent_target import (
-    consume_token,
     current_target,
     cursor_position,
     focus_window,
     focused_window,
     move_cursor,
-    prepare,
     target_signature,
 )
 
@@ -118,9 +116,9 @@ def dismiss_failed_attempt(configuration, target, temporary, parked_cursor):
         )
 
 
-def watch(configuration, directory, token, timeout):
+def watch(configuration, timeout):
     deadline = time.monotonic() + min(timeout, 25)
-    target = consume_token(configuration, directory, token)
+    target = current_target(configuration)
     with tempfile.TemporaryDirectory(prefix="chrome-consent-") as temporary:
         temporary = Path(temporary)
         with focused_view(configuration, target, deadline) as (target, parked_cursor):
@@ -140,15 +138,11 @@ def watch(configuration, directory, token, timeout):
 
 def main(arguments):
     os.umask(0o077)
+    if len(arguments) != 3 or arguments[1] != "watch":
+        raise ValueError("Expected one bounded watch invocation")
     configuration = json.loads(Path(arguments[0]).read_text())
     join_running_desktop(configuration)
-    operation, directory = arguments[1], Path(arguments[2])
-    if operation == "prepare":
-        prepare(configuration, directory)
-    elif operation == "watch" and len(arguments) == 5:
-        watch(configuration, directory, arguments[3], float(arguments[4]))
-    else:
-        raise ValueError("Expected prepare or one bounded watch invocation")
+    watch(configuration, float(arguments[2]))
 
 
 if __name__ == "__main__":

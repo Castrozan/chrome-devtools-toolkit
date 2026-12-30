@@ -3,6 +3,7 @@
   homeDir,
   nodejs,
   chromePackage,
+  headlessChromePackage,
 }:
 let
   upstream = import ./chrome-devtools-mcp-package.nix { inherit pkgs nodejs; };
@@ -41,7 +42,7 @@ let
     upstreamExecutable = "${upstream}/bin/chrome-devtools";
     homeDirectory = homeDir;
     ffmpegExecutable = "${pkgs.ffmpeg}/bin/ffmpeg";
-    inherit chromeExecutable;
+    chromeExecutable = pkgs.lib.getExe headlessChromePackage;
     consentHelper =
       if pkgs.stdenv.hostPlatform.isDarwin then
         [

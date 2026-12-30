@@ -61,7 +61,7 @@ def fixture_commands(tmp_path, monkeypatch):
 def test_helper_is_ready_before_connection_and_all_children_finish(fixture_commands):
     command, events = fixture_commands
     result = subprocess.run(
-        [*command, "connect", "--approve-once", "token"],
+        [*command, "connect"],
         capture_output=True,
         text=True,
         timeout=5,
@@ -79,7 +79,7 @@ def test_blocked_connection_leaves_tools_available_and_rejects_parallel_grants(
     command, events = fixture_commands
     monkeypatch.setenv("BROWSER_BLOCK", "1")
     process = subprocess.Popen(
-        [*command, "connect", "--manual-once", "--timeout", "3"],
+        [*command, "connect", "--timeout", "3"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -107,6 +107,7 @@ def test_blocked_connection_leaves_tools_available_and_rejects_parallel_grants(
         assert "deadline expired" in error
         assert time.monotonic() - started < 5
         assert events.read_text().splitlines() == [
+            "helper.ready",
             "start",
             "list_pages",
             "status",
@@ -123,7 +124,7 @@ def test_rejected_helper_cancels_request_and_cleans_owned_worker(
     monkeypatch.setenv("BROWSER_BLOCK", "1")
     monkeypatch.setenv("HELPER_REJECT", "1")
     result = subprocess.run(
-        [*command, "connect", "--approve-once", "token"],
+        [*command, "connect"],
         capture_output=True,
         text=True,
         timeout=4,
@@ -139,7 +140,7 @@ def test_cancellation_stops_the_request_and_temporary_helper(
     command, events = fixture_commands
     monkeypatch.setenv("BROWSER_BLOCK", "1")
     process = subprocess.Popen(
-        [*command, "connect", "--approve-once", "token"],
+        [*command, "connect"],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,

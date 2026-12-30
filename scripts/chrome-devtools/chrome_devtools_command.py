@@ -104,7 +104,7 @@ def inspect_worker(configuration, session, arguments, operation):
     if not arguments or arguments == ["--help"] or operation == "start":
         print(
             "Managed Chrome DevTools CLI: connect attaches to Chrome Global; "
-            "connect verifies pages within 20 seconds; connect --help describes native consent. "
+            "connect verifies pages within 20 seconds, accepting Chrome's Allow prompt by itself. "
             "start --headless uses a separate profile. Workers start on demand. "
             "stop closes this worker; cleanup closes an agent-owned worker. "
             "The agent completion hook runs cleanup --keep-attached-for SECONDS for Herdr panes and Codex threads: "
