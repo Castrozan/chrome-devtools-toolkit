@@ -5,8 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-
-DIALOG_SCRIPT = Path(__file__).with_name("chrome_consent_macos_dialog.js")
+import chrome_consent_macos_dialog as dialog
 
 
 def interruption(signum, frame):
@@ -34,35 +33,20 @@ def current_target(configuration):
     }
 
 
-def control_dialog(target, operation, seconds=0):
-    return json.loads(
-        run_tool(
-            "/usr/bin/osascript",
-            "-l",
-            "JavaScript",
-            str(DIALOG_SCRIPT),
-            operation,
-            str(target["pid"]),
-            str(seconds),
-            timeout=seconds + 15,
-        )
-    )
-
-
-def dismiss_failed_attempt(target):
+def dismiss_failed_attempt(chrome):
     try:
-        control_dialog(target, "cancel")
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        dialog.cancel_every_dialog(chrome)
+    except (OSError, RuntimeError) as error:
         print(
             f"chrome-consent: Could not dismiss own pending dialog: {error}",
             file=sys.stderr,
         )
 
 
-def close_notice(target):
+def close_notice(chrome):
     try:
-        control_dialog(target, "close-notice")
-    except (ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        dialog.close_notice(chrome)
+    except RuntimeError as error:
         print(
             f"chrome-consent: Could not close the automation notice: {error}",
             file=sys.stderr,
@@ -70,17 +54,17 @@ def close_notice(target):
 
 
 def watch(configuration, timeout):
-    target = current_target(configuration)
-    if not control_dialog(target, "inspect")["windows"]:
+    chrome = dialog.ChromeWindows(current_target(configuration)["pid"])
+    if not chrome.open():
         raise RuntimeError("Chrome Global has no open window")
-    control_dialog(target, "cancel")
+    dialog.cancel_every_dialog(chrome)
     print("ready", flush=True)
     try:
-        control_dialog(target, "accept", timeout)
+        dialog.accept(chrome, timeout)
     except BaseException:
-        dismiss_failed_attempt(target)
+        dismiss_failed_attempt(chrome)
         raise
-    close_notice(target)
+    close_notice(chrome)
 
 
 def main(arguments):

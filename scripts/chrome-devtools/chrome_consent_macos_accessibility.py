@@ -1,4 +1,5 @@
 import ctypes
+import time
 
 
 FRAMEWORKS = "/System/Library/Frameworks"
@@ -11,6 +12,8 @@ services = ctypes.CDLL(
     f"{FRAMEWORKS}/ApplicationServices.framework/ApplicationServices"
 )
 foundation = ctypes.CDLL(f"{FRAMEWORKS}/CoreFoundation.framework/CoreFoundation")
+ctypes.CDLL(f"{FRAMEWORKS}/AppKit.framework/AppKit")
+runtime = ctypes.CDLL("/usr/lib/libobjc.dylib")
 
 
 def declare(function, result, *arguments):
@@ -20,7 +23,6 @@ def declare(function, result, *arguments):
 
 declare(services.AXIsProcessTrusted, ctypes.c_bool)
 declare(services.AXUIElementCreateApplication, REFERENCE, ctypes.c_int)
-declare(services.AXUIElementCreateSystemWide, REFERENCE)
 declare(
     services.AXUIElementSetMessagingTimeout, ctypes.c_int, REFERENCE, ctypes.c_float
 )
@@ -40,9 +42,6 @@ declare(
 )
 declare(services.AXUIElementPerformAction, ctypes.c_int, REFERENCE, REFERENCE)
 declare(
-    services.AXUIElementGetPid, ctypes.c_int, REFERENCE, ctypes.POINTER(ctypes.c_int)
-)
-declare(
     foundation.CFStringCreateWithCString,
     REFERENCE,
     REFERENCE,
@@ -59,11 +58,21 @@ declare(
 )
 declare(foundation.CFArrayGetCount, ctypes.c_long, REFERENCE)
 declare(foundation.CFArrayGetValueAtIndex, REFERENCE, REFERENCE, ctypes.c_long)
+declare(
+    foundation.CFRunLoopRunInMode,
+    ctypes.c_int32,
+    REFERENCE,
+    ctypes.c_double,
+    ctypes.c_bool,
+)
+declare(runtime.objc_getClass, REFERENCE, ctypes.c_char_p)
+declare(runtime.sel_registerName, REFERENCE, ctypes.c_char_p)
 declare(foundation.CFGetTypeID, ctypes.c_ulong, REFERENCE)
 declare(foundation.CFStringGetTypeID, ctypes.c_ulong)
 declare(foundation.CFArrayGetTypeID, ctypes.c_ulong)
 
 TRUE = REFERENCE.in_dll(foundation, "kCFBooleanTrue")
+DEFAULT_MODE = REFERENCE.in_dll(foundation, "kCFRunLoopDefaultMode")
 names = {}
 
 
@@ -129,16 +138,21 @@ def application(process_identifier):
     return element
 
 
+def message(receiver, selector, result=REFERENCE):
+    send = ctypes.CFUNCTYPE(result, REFERENCE, REFERENCE)(("objc_msgSend", runtime))
+    return send(receiver, runtime.sel_registerName(selector))
+
+
 def front_process():
-    focused = attribute(
-        services.AXUIElementCreateSystemWide(), "AXFocusedApplication"
-    )
-    process_identifier = ctypes.c_int()
-    if not focused or services.AXUIElementGetPid(
-        focused, ctypes.byref(process_identifier)
-    ):
-        return None
-    return process_identifier.value
+    workspace = message(runtime.objc_getClass(b"NSWorkspace"), b"sharedWorkspace")
+    front = message(workspace, b"frontmostApplication")
+    return message(front, b"processIdentifier", ctypes.c_int) if front else None
+
+
+def let_events_arrive(seconds):
+    started = time.monotonic()
+    foundation.CFRunLoopRunInMode(DEFAULT_MODE, seconds, False)
+    time.sleep(max(0, seconds - (time.monotonic() - started)))
 
 
 def bring_forward(process_identifier):
