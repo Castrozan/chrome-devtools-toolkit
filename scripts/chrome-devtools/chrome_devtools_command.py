@@ -12,10 +12,12 @@ from chrome_devtools_arguments import (
     headless_requested,
     inspection_requested,
     validate_session_arguments,
+    without_headless,
 )
 from chrome_devtools_attached_retention import keeps_attached_worker
 from chrome_devtools_session import ChromeDevtoolsSession, WorkerBusyError
 from chrome_devtools_connect import connect
+from hidden_browser import HiddenBrowser
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,10 @@ class ChromeDevtoolsConfiguration:
             tuple(configuration.get("consentHelper", ())),
         )
 
+    @property
+    def hidden_browser(self):
+        return HiddenBrowser.in_home(self.chrome_executable, self.home_directory)
+
     def start_arguments(self, mode):
         arguments = [
             "--usageStatistics",
@@ -47,11 +53,8 @@ class ChromeDevtoolsConfiguration:
         ]
         if mode == "headless":
             return arguments + [
-                "--headless",
-                "--userDataDir",
-                str(self.home_directory / ".config/chrome-devtools-headless"),
-                "--executablePath",
-                self.chrome_executable,
+                "--wsEndpoint",
+                self.hidden_browser.lease(os.getpid()),
             ]
         return arguments + [
             "--autoConnect",
@@ -77,7 +80,10 @@ def start_worker(configuration, session, mode, arguments=(), timeout=35):
         session,
         ["start", *configuration.start_arguments(mode), *arguments],
     )
-    return subprocess.run(command, check=False, timeout=timeout).returncode
+    result = subprocess.run(command, check=False, timeout=timeout).returncode
+    if mode == "headless" and not result:
+        configuration.hidden_browser.register(session.process_identifier())
+    return result
 
 
 def stop_worker(configuration, session, timeout=15):
@@ -105,7 +111,7 @@ def inspect_worker(configuration, session, arguments, operation):
         print(
             "Managed Chrome DevTools CLI: connect attaches to Chrome Global; "
             "connect verifies pages within 60 seconds, accepting Chrome's Allow prompt by itself. "
-            "start --headless uses a separate profile. Workers start on demand. "
+            "start --headless opens tabs in the one hidden browser all agents share. Workers start on demand. "
             "stop closes this worker; cleanup closes an agent-owned worker. "
             "The agent completion hook runs cleanup --keep-attached-for SECONDS for Herdr panes and Codex threads: "
             "it keeps an attached worker that was used within that time, so Chrome's consent survives between turns, "
@@ -120,7 +126,9 @@ def start_requested_worker(configuration, session, arguments):
     mode = "headless" if headless_requested(arguments[1:]) else "attached"
     if mode == "attached":
         raise RuntimeError("Run connect to start an attached worker")
-    return start_worker(configuration, session, mode, arguments[1:])
+    return start_worker(
+        configuration, session, mode, without_headless(arguments[1:])
+    )
 
 
 def invoke_browser(configuration, session, arguments, operation):

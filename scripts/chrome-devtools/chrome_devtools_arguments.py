@@ -18,6 +18,19 @@ def headless_requested(arguments):
     return enabled
 
 
+def without_headless(arguments):
+    kept = []
+    after_switch = False
+    for argument in arguments:
+        value_of_switch = after_switch and argument.lower() in ("true", "false")
+        after_switch = argument in ("--headless", "--no-headless")
+        if not (
+            value_of_switch or after_switch or argument.startswith("--headless=")
+        ):
+            kept.append(argument)
+    return kept
+
+
 def validate_session_arguments(arguments):
     if any(argument.startswith("--sessionId") for argument in arguments):
         raise ValueError("Chrome DevTools session ownership is managed automatically")

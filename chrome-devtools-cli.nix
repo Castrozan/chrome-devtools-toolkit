@@ -60,12 +60,16 @@ let
   configurationFile = pkgs.writeText "chrome-devtools-cli-configuration.json" (
     builtins.toJSON configuration
   );
+  hiddenBrowser = pkgs.writeShellScriptBin "hidden-browser" ''
+    export HIDDEN_BROWSER_EXECUTABLE=${configuration.chromeExecutable}
+    exec ${pkgs.python312}/bin/python3 ${chromeDevtoolsScripts}/hidden_browser.py "$@"
+  '';
   command = pkgs.writeShellScriptBin "chrome-devtools" ''
     exec ${pkgs.python312}/bin/python3 ${chromeDevtoolsScripts}/chrome_devtools_command.py ${configurationFile} "$@"
   '';
 in
 command.overrideAttrs (previous: {
   passthru = (previous.passthru or { }) // {
-    inherit configuration;
+    inherit configuration hiddenBrowser;
   };
 })

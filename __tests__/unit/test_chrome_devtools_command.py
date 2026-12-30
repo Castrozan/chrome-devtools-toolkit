@@ -16,6 +16,11 @@ def configuration(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "runtime"))
     monkeypatch.delenv("CLAWDE_AGENT_NAME", raising=False)
+    monkeypatch.setattr(
+        command.HiddenBrowser, "lease", lambda browser, pid: "ws://hidden"
+    )
+    monkeypatch.setattr(command.HiddenBrowser, "register", lambda browser, pid: None)
+    monkeypatch.setattr(ChromeDevtoolsSession, "process_identifier", lambda self: 1)
     return command.ChromeDevtoolsConfiguration(
         "/upstream/chrome-devtools", tmp_path, "/ffmpeg", "/chrome"
     )
@@ -32,7 +37,7 @@ def test_attached_configuration_keeps_consent_and_recording(configuration):
     assert "--executablePath" not in arguments
 
 
-def test_headless_start_uses_its_own_profile(configuration, monkeypatch):
+def test_headless_start_joins_the_shared_hidden_browser(configuration, monkeypatch):
     calls = []
     monkeypatch.setattr(
         command.subprocess,
@@ -43,11 +48,8 @@ def test_headless_start_uses_its_own_profile(configuration, monkeypatch):
     assert command.main(configuration, ["start", "--headless"]) == 0
     arguments = calls[0]
     assert "--autoConnect" not in arguments
-    assert (
-        str(configuration.home_directory / ".config/chrome-devtools-headless")
-        in arguments
-    )
-    assert arguments[arguments.index("--executablePath") + 1] == "/chrome"
+    assert "--headless" not in arguments
+    assert arguments[arguments.index("--wsEndpoint") + 1] == "ws://hidden"
 
 
 def test_headless_cold_tool_starts_once_then_reuses_worker(configuration, monkeypatch):

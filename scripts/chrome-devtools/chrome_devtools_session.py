@@ -53,9 +53,12 @@ class ChromeDevtoolsSession:
             return Path(runtime_directory) / name / "daemon.pid"
         return Path("/tmp") / f"{name}-{os.getuid()}" / "daemon.pid"
 
+    def process_identifier(self):
+        return int(self.pid_file.read_text())
+
     def running(self):
         try:
-            process_identifier = int(self.pid_file.read_text())
+            process_identifier = self.process_identifier()
             if process_identifier <= 0:
                 return False
             os.kill(process_identifier, 0)

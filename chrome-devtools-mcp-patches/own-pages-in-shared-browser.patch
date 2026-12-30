@@ -1,0 +1,49 @@
+--- a/build/src/BrowserManager.js
++++ b/build/src/BrowserManager.js
+@@ -69,6 +69,7 @@
+     #initPromise;
+     #mutex = new Mutex();
+     #closingCount = 0;
++    #ownPages = new Set();
+     #connectionAttempted = false;
+     #serverArgs;
+     #options;
+@@ -337,6 +338,9 @@
+         logger?.('Connecting Puppeteer to ', JSON.stringify(connectOptions));
+         try {
+             const connected = await puppeteer.connect(connectOptions);
++            if (wsEndpoint) {
++                await this.#keepToOwnPages(connected);
++            }
+             logger?.('Connected Puppeteer');
+             this.#browserMode = 'connected';
+             this.#browser = connected;
+@@ -348,6 +352,20 @@
+             });
+         }
+     }
++    async #keepToOwnPages(browser) {
++        const ownPages = this.#ownPages;
++        const listPages = browser.pages.bind(browser);
++        const openPage = browser.newPage.bind(browser);
++        const own = (page) => {
++            ownPages.add(page);
++            page.once('close', () => ownPages.delete(page));
++            page.on('popup', popup => popup && own(popup));
++            return page;
++        };
++        browser.pages = async (...options) => (await listPages(...options)).filter(page => ownPages.has(page));
++        browser.newPage = async (options) => own(await openPage({ ...options, type: 'window' }));
++        await browser.newPage({ background: true });
++    }
+     async #closeBrowser() {
+         const browser = this.#browser;
+         const mode = this.#browserMode;
+@@ -362,6 +380,7 @@
+             });
+             return;
+         }
++        await Promise.allSettled([...this.#ownPages].map(page => page.close()));
+         await browser.disconnect().catch(err => {
+             logger?.('Failed to disconnect from browser', err);
+         });
