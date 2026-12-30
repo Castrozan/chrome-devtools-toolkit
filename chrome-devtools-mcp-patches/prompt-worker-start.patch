@@ -1,0 +1,20 @@
+--- a/build/src/daemon/client.js
++++ b/build/src/daemon/client.js
+@@ -11,7 +11,7 @@
+ import { logger, puppeteerLogger } from '../utils/logger.js';
+ import { DAEMON_SCRIPT_PATH, getSocketPath, getPidFilePath, isDaemonRunning, } from './utils.js';
+ const FILE_TIMEOUT = 10_000;
+-const READY_CHECK_INTERVAL = 100;
++const READY_CHECK_INTERVAL = 20;
+ const READY_CHECK_COMMAND_TIMEOUT = 1_000;
+ /**
+  * Waits for a file to be created and populated (removed = false) or removed (removed = true).
+@@ -41,7 +41,7 @@
+             fs.unwatchFile(filePath);
+             reject(new Error(`Timeout: file ${filePath} ${removed ? 'not removed' : 'not found'} within ${FILE_TIMEOUT}ms`));
+         }, FILE_TIMEOUT);
+-        fs.watchFile(filePath, { interval: 500 }, () => {
++        fs.watchFile(filePath, { interval: 20 }, () => {
+             if (check()) {
+                 clearTimeout(timer);
+                 fs.unwatchFile(filePath);

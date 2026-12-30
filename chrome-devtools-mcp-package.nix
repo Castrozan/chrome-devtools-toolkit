@@ -17,6 +17,7 @@ pkgs.stdenv.mkDerivation {
   patches = [
     ./chrome-devtools-mcp-patches/lazy-devtools-universe.patch
     ./chrome-devtools-mcp-patches/nonblocking-page-titles.patch
+    ./chrome-devtools-mcp-patches/prompt-worker-start.patch
     ./chrome-devtools-mcp-patches/preserve-background-throttling.patch
     ./chrome-devtools-mcp-patches/scoped-reconnection.patch
   ];
@@ -47,6 +48,7 @@ pkgs.stdenv.mkDerivation {
       --add-flags "$bundleRoot/build/src/bin/chrome-devtools-mcp.js"
     makeWrapper ${nodejs}/bin/node "$out/bin/chrome-devtools" \
       --set CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS 1 \
+      --run 'export NODE_COMPILE_CACHE="$HOME/.cache/chrome-devtools-mcp-compiled"' \
       --add-flags "$bundleRoot/build/src/bin/chrome-devtools.js"
 
     runHook postInstall
