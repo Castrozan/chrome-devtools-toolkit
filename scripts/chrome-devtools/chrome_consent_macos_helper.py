@@ -59,6 +59,16 @@ def dismiss_failed_attempt(target):
         )
 
 
+def close_notice(target):
+    try:
+        control_dialog(target, "close-notice")
+    except (ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        print(
+            f"chrome-consent: Could not close the automation notice: {error}",
+            file=sys.stderr,
+        )
+
+
 def watch(configuration, timeout):
     target = current_target(configuration)
     if not control_dialog(target, "inspect")["windows"]:
@@ -70,6 +80,7 @@ def watch(configuration, timeout):
     except BaseException:
         dismiss_failed_attempt(target)
         raise
+    close_notice(target)
 
 
 def main(arguments):

@@ -8,6 +8,7 @@ import time
 
 HELPER_EXIT_SECONDS = 20
 HELPER_EXTRA_SECONDS = 30
+HELPER_FINISH_SECONDS = 20
 
 
 def signal_process(process, group, requested_signal):
@@ -33,6 +34,15 @@ def finish_process(process, group=False):
 
 def helper_failed(helper):
     return helper is not None and helper.poll() not in (None, 0)
+
+
+def let_helper_finish(helper):
+    if helper is None:
+        return
+    try:
+        helper.wait(timeout=HELPER_FINISH_SECONDS)
+    except subprocess.TimeoutExpired:
+        print("Chrome's automation notice may still be open", flush=True)
 
 
 def remaining_time(deadline):
@@ -107,4 +117,5 @@ def request_pages(configuration, session, deadline, helper, stack):
         print(response, end="", flush=True)
         if process.returncode or not verified_pages(response):
             raise RuntimeError("Chrome did not return a verified nonempty page list")
+        let_helper_finish(helper)
         return 0

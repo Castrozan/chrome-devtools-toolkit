@@ -3,6 +3,10 @@ ObjC.import("CoreGraphics");
 ObjC.bindFunction("CGPreflightScreenCaptureAccess", ["bool", []]);
 
 const DIALOG_TITLE = "Allow remote debugging?";
+const NOTICE_TEXT = "Chrome is being controlled by automated test software";
+const NOTICE_CONTAINER = "Infobar Container";
+const NOTICE_MAXIMUM_DEPTH = 8;
+const NOTICE_WAIT_MILLISECONDS = 8000;
 const CHROME_ACTIVATION_WINDOW_MILLISECONDS = 1000;
 const CANCEL_WAIT_MILLISECONDS = 5000;
 const POLL_INTERVAL_SECONDS = 0.01;
@@ -57,10 +61,14 @@ function pressButton(chrome, name) {
   button.actions.byName("AXPress").perform();
 }
 
-function waitUntil(deadline, condition) {
+function waitUntil(
+  deadline,
+  condition,
+  failure = "The consent dialog did not open and close in time",
+) {
   while (!condition()) {
     if (Date.now() >= deadline)
-      throw new Error("The consent dialog did not open and close in time");
+      throw new Error(failure);
     $.NSRunLoop.currentRunLoop.runUntilDate(
       $.NSDate.dateWithTimeIntervalSinceNow(POLL_INTERVAL_SECONDS),
     );
@@ -101,10 +109,48 @@ function cancelEveryDialog(chrome) {
   }
 }
 
+function noticesInside(element, depth = 0) {
+  if (depth > NOTICE_MAXIMUM_DEPTH) return [];
+  if (!["AXWindow", "AXGroup"].includes(element.role())) return [];
+  if (element.name() === NOTICE_CONTAINER)
+    return element
+      .uiElements()
+      .filter((bar) =>
+        bar.entireContents().some((part) => part.name() === NOTICE_TEXT),
+      );
+  return element.uiElements().flatMap((child) => noticesInside(child, depth + 1));
+}
+
+function openNotice(chrome) {
+  try {
+    return chrome.windows().flatMap((window) => noticesInside(window))[0];
+  } catch (error) {
+    return undefined;
+  }
+}
+
+function closeNotice(chrome) {
+  let notice;
+  waitUntil(
+    Date.now() + NOTICE_WAIT_MILLISECONDS,
+    () => (notice = openNotice(chrome)),
+    "Chrome's automation notice did not appear",
+  );
+  while (notice) {
+    notice
+      .entireContents()
+      .find((part) => part.role() === "AXButton" && part.name() === "Close")
+      .actions.byName("AXPress")
+      .perform();
+    notice = openNotice(chrome);
+  }
+}
+
 function run([operation, processIdentifier, seconds]) {
   const chromeIdentifier = Number(processIdentifier);
   const chrome = processWithIdentifier(chromeIdentifier);
   if (operation === "accept") accept(chrome, chromeIdentifier, Number(seconds));
+  if (operation === "close-notice") closeNotice(chrome);
   if (operation === "cancel") cancelEveryDialog(chrome);
   return JSON.stringify({
     windows: chrome.windows().length,

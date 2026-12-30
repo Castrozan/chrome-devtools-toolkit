@@ -36,11 +36,11 @@ def attempt(monkeypatch):
 
 
 def test_accepts_the_dialog_of_its_own_attempt(attempt):
-    assert attempt() == (["inspect", "cancel", "accept"], None)
+    assert attempt() == (["inspect", "cancel", "accept", "close-notice"], None)
 
 
 def test_cancels_a_dialog_that_predates_the_attempt(attempt):
-    assert attempt(open_dialogs=1) == (["inspect", "cancel", "accept"], None)
+    assert attempt(open_dialogs=1) == (["inspect", "cancel", "accept", "close-notice"], None)
 
 
 def test_cancels_its_own_dialog_when_the_attempt_fails(attempt):
