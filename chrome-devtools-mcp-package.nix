@@ -18,9 +18,9 @@ pkgs.stdenv.mkDerivation {
     ./chrome-devtools-mcp-patches/lazy-devtools-universe.patch
     ./chrome-devtools-mcp-patches/nonblocking-page-titles.patch
     ./chrome-devtools-mcp-patches/prompt-worker-start.patch
-    ./chrome-devtools-mcp-patches/own-pages-in-shared-browser.patch
     ./chrome-devtools-mcp-patches/preserve-background-throttling.patch
     ./chrome-devtools-mcp-patches/scoped-reconnection.patch
+    ./chrome-devtools-mcp-patches/own-pages-in-shared-browser.patch
   ];
 
   nativeBuildInputs = [ pkgs.makeWrapper ];
