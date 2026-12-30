@@ -43,7 +43,7 @@ def fixture_commands(tmp_path, monkeypatch):
         "with open(os.environ['BROWSER_EVENT_LOG'], 'a') as stream: stream.write('helper.ready\\n')\n"
         "print('ready', flush=True)\n"
         "if os.environ.get('HELPER_REJECT'): sys.exit(7)\n"
-        "time.sleep(20)\n"
+        "time.sleep(20 if os.environ.get('BROWSER_BLOCK') else 1)\n"
     )
     configuration = {
         "upstreamExecutable": str(upstream),
