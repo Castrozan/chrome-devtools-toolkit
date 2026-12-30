@@ -6,6 +6,9 @@ import subprocess
 import tempfile
 import time
 
+HELPER_EXIT_SECONDS = 20
+HELPER_EXTRA_SECONDS = 30
+
 
 def signal_process(process, group, requested_signal):
     if group:
@@ -20,7 +23,7 @@ def finish_process(process, group=False):
     if process.poll() is None:
         signal_process(process, group, signal.SIGTERM)
         try:
-            process.wait(timeout=6 if group else 1)
+            process.wait(timeout=HELPER_EXIT_SECONDS if group else 1)
         except subprocess.TimeoutExpired:
             signal_process(process, group, signal.SIGKILL)
             process.wait(timeout=1)
@@ -50,7 +53,7 @@ def start_consent_helper(configuration, deadline, stack):
         [
             *configuration.consent_helper,
             "watch",
-            str(remaining_time(deadline)),
+            str(remaining_time(deadline) + HELPER_EXTRA_SECONDS),
         ],
         stdout=subprocess.PIPE,
         start_new_session=True,
@@ -58,7 +61,7 @@ def start_consent_helper(configuration, deadline, stack):
     )
     stack.callback(finish_process, helper, True)
     ready, _, _ = select.select(
-        [helper.stdout], [], [], min(5, remaining_time(deadline))
+        [helper.stdout], [], [], remaining_time(deadline)
     )
     if not ready or helper.stdout.readline().strip() != "ready":
         raise RuntimeError("Native consent helper could not arm safely")

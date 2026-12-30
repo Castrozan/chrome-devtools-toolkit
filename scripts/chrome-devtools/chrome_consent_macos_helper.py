@@ -13,7 +13,7 @@ def interruption(signum, frame):
     raise InterruptedError("Consent attempt ended")
 
 
-def run_tool(*arguments, timeout=5):
+def run_tool(*arguments, timeout=15):
     result = subprocess.run(arguments, capture_output=True, text=True, timeout=timeout)
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or f"{arguments[0]} failed")
@@ -44,7 +44,7 @@ def control_dialog(target, operation, seconds=0):
             operation,
             str(target["pid"]),
             str(seconds),
-            timeout=seconds + 5,
+            timeout=seconds + 15,
         )
     )
 

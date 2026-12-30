@@ -12,7 +12,7 @@ def arguments_for_connection(arguments):
         prog="chrome-devtools connect",
         description="Connect to Chrome Global and accept its Allow prompt.",
     )
-    parser.add_argument("--timeout", type=int, default=20, choices=range(3, 31))
+    parser.add_argument("--timeout", type=int, default=60, choices=range(3, 91), metavar="SECONDS")
     return parser.parse_args(arguments)
 
 
@@ -49,11 +49,11 @@ def ensure_connection_worker(configuration, session, deadline, start_worker):
         raise RuntimeError("Chrome worker failed to start")
 
 
-def cleanup_failed_request(configuration, session, request_started, stop_worker):
-    if not request_started:
+def stop_failed_worker(configuration, session, stop_worker, failure):
+    if failure is None:
         return
     try:
-        result = stop_worker(configuration, session, timeout=5)
+        result = stop_worker(configuration, session, timeout=15)
         if result:
             raise RuntimeError(f"Worker stop exited with status {result}")
     except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
@@ -65,18 +65,15 @@ def cleanup_failed_request(configuration, session, request_started, stop_worker)
 
 def attempt_connection(configuration, session, deadline, start_worker, stop_worker):
     was_running = session.running()
-    request_started = False
-    try:
-        with ExitStack() as stack:
-            helper = connection_helper(
-                configuration, session, was_running, deadline, stack
+    with ExitStack() as stack:
+        helper = connection_helper(configuration, session, was_running, deadline, stack)
+        stack.push(
+            lambda failure, *details: stop_failed_worker(
+                configuration, session, stop_worker, failure
             )
-            request_started = True
-            ensure_connection_worker(configuration, session, deadline, start_worker)
-            return request_pages(configuration, session, deadline, helper, stack)
-    except BaseException:
-        cleanup_failed_request(configuration, session, request_started, stop_worker)
-        raise
+        )
+        ensure_connection_worker(configuration, session, deadline, start_worker)
+        return request_pages(configuration, session, deadline, helper, stack)
 
 
 def connect(configuration, session, arguments, start_worker, stop_worker):
