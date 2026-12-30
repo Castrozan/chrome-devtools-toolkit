@@ -6,7 +6,7 @@ import json
 import os
 import time
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 
@@ -65,6 +65,16 @@ class ChromeDevtoolsSession:
         except (OSError, ValueError):
             return False
         return True
+
+    def other_attached_sessions(self):
+        others = (
+            replace(self, identifier=state_file.stem)
+            for state_file in self.directory.glob("*.json")
+            if state_file.stem != self.identifier
+        )
+        return [
+            other for other in others if other.mode() == "attached" and other.running()
+        ]
 
     def mode(self):
         try:

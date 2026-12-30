@@ -69,10 +69,13 @@ def watch(configuration, timeout):
 
 def main(arguments):
     os.umask(0o077)
-    if len(arguments) != 3 or arguments[1] != "watch":
-        raise ValueError("Expected one bounded watch invocation")
     configuration = json.loads(Path(arguments[0]).read_text())
-    watch(configuration, float(arguments[2]))
+    if arguments[1:] == ["close-notice"]:
+        close_notice(dialog.ChromeWindows(current_target(configuration)["pid"]))
+    elif len(arguments) == 3 and arguments[1] == "watch":
+        watch(configuration, float(arguments[2]))
+    else:
+        raise ValueError("Expected one bounded watch invocation or close-notice")
 
 
 if __name__ == "__main__":

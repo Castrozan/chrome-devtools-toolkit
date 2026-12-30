@@ -20,6 +20,10 @@ from chrome_devtools_connect import connect
 from hidden_browser import HiddenBrowser
 
 
+IDLE_WORKER_SECONDS = 1800
+NOTICE_TIMEOUT_SECONDS = 10
+
+
 @dataclass(frozen=True)
 class ChromeDevtoolsConfiguration:
     upstream_executable: str
@@ -100,6 +104,29 @@ def stop_worker(configuration, session, timeout=15):
     return 0
 
 
+def end_idle_workers(configuration, session):
+    for other in session.other_attached_sessions():
+        if other.idle_seconds() < IDLE_WORKER_SECONDS:
+            continue
+        try:
+            with other.locked():
+                stop_worker(configuration, other)
+        except (WorkerBusyError, RuntimeError, subprocess.TimeoutExpired) as error:
+            print(
+                f"Could not end the idle worker {other.identifier}: {error}",
+                file=sys.stderr,
+            )
+
+
+def close_notice_shown_for_others(configuration, session):
+    if sys.platform == "darwin" and session.other_attached_sessions():
+        subprocess.run(
+            [*configuration.consent_helper, "close-notice"],
+            check=False,
+            timeout=NOTICE_TIMEOUT_SECONDS,
+        )
+
+
 def unused_cleanup(session, operation):
     return operation == "cleanup" and (
         not session.automatic_cleanup or not session.state_file.exists()
@@ -154,7 +181,12 @@ def stop_or_clean_up_worker(configuration, session, arguments, operation):
         with session.locked():
             if operation == "cleanup" and keeps_attached_worker(session, arguments[1:]):
                 return 0
-            return stop_worker(configuration, session)
+            attached = session.mode() == "attached"
+            result = stop_worker(configuration, session)
+        if attached:
+            end_idle_workers(configuration, session)
+            close_notice_shown_for_others(configuration, session)
+        return result
     except WorkerBusyError:
         if operation == "cleanup":
             return 0
@@ -174,6 +206,7 @@ def main(configuration, arguments):
     operation = arguments[0] if arguments else "--help"
     validate_session_arguments(arguments)
     if operation == "connect":
+        end_idle_workers(configuration, session)
         return connect(configuration, session, arguments[1:], start_worker, stop_worker)
     if unused_cleanup(session, operation):
         return 0
