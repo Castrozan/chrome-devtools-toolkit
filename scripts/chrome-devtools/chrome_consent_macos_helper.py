@@ -1,6 +1,5 @@
 import json
 import os
-import re
 import signal
 import subprocess
 import sys
@@ -21,17 +20,37 @@ def run_tool(*arguments, timeout=15):
 
 
 def is_managed_chrome(executable, configured):
-    return re.fullmatch(f"(/nix/store/[^/]+)?{re.escape(configured)}", executable)
+    within_bundle = len(Path("Google Chrome.app/Contents/MacOS/Google Chrome").parts)
+    return (
+        Path(executable).parts[-within_bundle:]
+        == Path(configured).parts[-within_bundle:]
+    )
+
+
+def profile_owner(profile_directory):
+    try:
+        owner = os.readlink(Path(profile_directory) / "SingletonLock")
+    except FileNotFoundError:
+        raise RuntimeError(
+            "Chrome Global is closed; open it with summon-chrome-global"
+        ) from None
+    return owner.rpartition("-")[2]
 
 
 def current_target(configuration):
-    profile_owner = os.readlink(
-        Path(configuration["profileDirectory"]) / "SingletonLock"
-    )
-    process_identifier = profile_owner.rpartition("-")[2]
-    executable = run_tool("/bin/ps", "-o", "comm=", "-p", process_identifier)
+    process_identifier = profile_owner(configuration["profileDirectory"])
+    try:
+        executable = run_tool("/bin/ps", "-o", "comm=", "-p", process_identifier)
+    except RuntimeError:
+        raise RuntimeError(
+            f"Chrome Global is closed: process {process_identifier} left its profile "
+            "lock behind; open it with summon-chrome-global"
+        ) from None
     if not is_managed_chrome(executable, configuration["chromeExecutable"]):
-        raise RuntimeError("The managed Chrome Global profile is not open")
+        raise RuntimeError(
+            f"The Chrome Global profile is held by process {process_identifier}, "
+            f"which is not Google Chrome: {executable}"
+        )
     return {
         "pid": int(process_identifier),
         "process_start": run_tool("/bin/ps", "-o", "lstart=", "-p", process_identifier),
