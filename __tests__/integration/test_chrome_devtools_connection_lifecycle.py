@@ -18,7 +18,6 @@ def fixture_commands(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "runtime"))
     monkeypatch.setenv("CODEX_THREAD_ID", "connection-test")
-    monkeypatch.delenv("HERDR_PANE_ID", raising=False)
     monkeypatch.delenv("REX_BLOCK", raising=False)
     monkeypatch.setenv("BROWSER_EVENT_LOG", str(tmp_path / "events"))
     upstream = tmp_path / "upstream"

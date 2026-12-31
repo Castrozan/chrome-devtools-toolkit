@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 def agent_scope():
-    for variable in ("HERDR_PANE_ID", "REX_BLOCK", "CODEX_THREAD_ID"):
+    for variable in ("REX_BLOCK", "CODEX_THREAD_ID"):
         if value := os.environ.get(variable):
             return f"{variable}:{value}"
     return None

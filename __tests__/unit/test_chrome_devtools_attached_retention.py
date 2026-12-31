@@ -12,7 +12,7 @@ from chrome_devtools_session import ChromeDevtoolsSession
 
 @pytest.fixture
 def configuration(tmp_path, monkeypatch):
-    monkeypatch.setenv("HERDR_PANE_ID", "browser-test-pane")
+    monkeypatch.setenv("REX_BLOCK", "browser-test-pane")
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "runtime"))
     monkeypatch.delenv("CLAWDE_AGENT_NAME", raising=False)

@@ -140,7 +140,7 @@ def inspect_worker(configuration, session, arguments, operation):
             "connect verifies pages within 60 seconds, accepting Chrome's Allow prompt by itself. "
             "start --headless opens tabs in the one hidden browser all agents share. Workers start on demand. "
             "stop closes this worker; cleanup closes an agent-owned worker. "
-            "The agent completion hook runs cleanup --keep-attached-for SECONDS for Herdr panes and Codex threads: "
+            "The agent completion hook runs cleanup --keep-attached-for SECONDS for Rex panes and Codex threads: "
             "it keeps an attached worker that was used within that time, so Chrome's consent survives between turns, "
             "and closes every other worker.\n",
             flush=True,

@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts/chrome-dev
 import chrome_devtools_session as sessions
 
 
-AGENT_SCOPE_VARIABLES = ("HERDR_PANE_ID", "REX_BLOCK", "CODEX_THREAD_ID")
+AGENT_SCOPE_VARIABLES = ("REX_BLOCK", "CODEX_THREAD_ID")
 
 
 @pytest.fixture(autouse=True)
