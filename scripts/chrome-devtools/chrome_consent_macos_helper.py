@@ -8,6 +8,9 @@ from pathlib import Path
 import chrome_consent_macos_dialog as dialog
 
 
+CHROME_BUNDLE_EXECUTABLE = "/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+
 def interruption(signum, frame):
     raise InterruptedError("Consent attempt ended")
 
@@ -17,14 +20,6 @@ def run_tool(*arguments, timeout=15):
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or f"{arguments[0]} failed")
     return result.stdout.strip()
-
-
-def is_managed_chrome(executable, configured):
-    within_bundle = len(Path("Google Chrome.app/Contents/MacOS/Google Chrome").parts)
-    return (
-        Path(executable).parts[-within_bundle:]
-        == Path(configured).parts[-within_bundle:]
-    )
 
 
 def profile_owner(profile_directory):
@@ -46,7 +41,7 @@ def current_target(configuration):
             f"Chrome Global is closed: process {process_identifier} left its profile "
             "lock behind; open it with summon-chrome-global"
         ) from None
-    if not is_managed_chrome(executable, configuration["chromeExecutable"]):
+    if not executable.endswith(CHROME_BUNDLE_EXECUTABLE):
         raise RuntimeError(
             f"The Chrome Global profile is held by process {process_identifier}, "
             f"which is not Google Chrome: {executable}"

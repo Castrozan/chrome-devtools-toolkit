@@ -17,11 +17,7 @@ let
         ${pkgs.python312}/bin/python3 -m compileall -q "$out"
       '';
   profileDirectory = "${homeDir}/.config/chrome-global";
-  chromeExecutable =
-    if pkgs.stdenv.hostPlatform.isDarwin then
-      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-    else
-      "${chromePackage}/bin/google-chrome-stable";
+  chromeExecutable = "${chromePackage}/bin/google-chrome-stable";
   hyprlandConsentConfiguration = pkgs.writeText "chrome-consent-configuration.json" (
     builtins.toJSON {
       inherit profileDirectory;
@@ -35,7 +31,7 @@ let
     }
   );
   macosConsentConfiguration = pkgs.writeText "chrome-consent-configuration.json" (
-    builtins.toJSON { inherit profileDirectory chromeExecutable; }
+    builtins.toJSON { inherit profileDirectory; }
   );
   nativePython = pkgs.python312.withPackages (pythonPackages: [ pythonPackages.pillow ]);
   configuration = {
