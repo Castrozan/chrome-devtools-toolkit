@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -19,13 +20,17 @@ def run_tool(*arguments, timeout=15):
     return result.stdout.strip()
 
 
+def is_managed_chrome(executable, configured):
+    return re.fullmatch(f"(/nix/store/[^/]+)?{re.escape(configured)}", executable)
+
+
 def current_target(configuration):
     profile_owner = os.readlink(
         Path(configuration["profileDirectory"]) / "SingletonLock"
     )
     process_identifier = profile_owner.rpartition("-")[2]
     executable = run_tool("/bin/ps", "-o", "comm=", "-p", process_identifier)
-    if executable != configuration["chromeExecutable"]:
+    if not is_managed_chrome(executable, configuration["chromeExecutable"]):
         raise RuntimeError("The managed Chrome Global profile is not open")
     return {
         "pid": int(process_identifier),
