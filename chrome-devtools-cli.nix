@@ -17,7 +17,6 @@ let
         ${pkgs.python312}/bin/python3 -m compileall -q "$out"
       '';
   profileDirectory = "${homeDir}/.config/chrome-global";
-  chromeExecutable = "${chromePackage}/bin/google-chrome-stable";
   hyprlandConsentConfiguration = pkgs.writeText "chrome-consent-configuration.json" (
     builtins.toJSON {
       inherit profileDirectory;
